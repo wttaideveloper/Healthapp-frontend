@@ -136,6 +136,7 @@ export type ViewMode =
   | "members"
   | "users"
   | "subscriptions"
+  | "app-updates"
   | "my-workspaces";
 export type ToastType = "success" | "error";
 

@@ -22,6 +22,29 @@ function readErrorMessage(payload: unknown): string | null {
   return null;
 }
 
+/**
+ * A failed API call. It is still an Error whose message is the backend's own message, so existing handlers are unaffected;
+ * the status and the backend's `error.details` ride along for callers that can use them (for example the per-field messages
+ * of a rejected form).
+ */
+export class ApiRequestError extends Error {
+  readonly status: number;
+  readonly details: unknown;
+
+  constructor(message: string, status: number, details: unknown) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.details = details;
+  }
+}
+
+function readErrorDetails(payload: unknown): unknown {
+  if (!isObject(payload)) return null;
+  const errorValue = payload.error;
+  return isObject(errorValue) ? (errorValue.details ?? null) : null;
+}
+
 export async function parseApiResponse<T>(response: Response): Promise<T> {
   const text = await response.text();
   let payload: unknown = {};
@@ -35,7 +58,7 @@ export async function parseApiResponse<T>(response: Response): Promise<T> {
   }
 
   if (!response.ok) {
-    throw new Error(readErrorMessage(payload) ?? "Request failed");
+    throw new ApiRequestError(readErrorMessage(payload) ?? "Request failed", response.status, readErrorDetails(payload));
   }
 
   return unwrapPayload<T>(payload);

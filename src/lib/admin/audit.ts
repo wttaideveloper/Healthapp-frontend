@@ -47,6 +47,10 @@ const actionLabels: Record<string, string> = {
   "invitation.revoked": "Invitation revoked",
   "user.deactivated": "User deactivated",
   "user.permanently_deleted": "User permanently deleted",
+  "app_update.created": "App update drafted",
+  "app_update.updated": "App update edited",
+  "app_update.published": "App update published",
+  "app_update.withdrawn": "App update withdrawn",
 };
 
 export function auditActionLabel(action: string): string {

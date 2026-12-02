@@ -13,7 +13,7 @@ export const activeViewStorageKey = "healthage.admin.activeView";
  * workspace administrator who once signed in as a platform admin on the same
  * browser would land on a section that renders nothing at all.
  */
-const platformViews: readonly ViewMode[] = ["overview", "analytics", "workspaces", "members", "users", "subscriptions", "audit"];
+const platformViews: readonly ViewMode[] = ["overview", "analytics", "workspaces", "members", "users", "subscriptions", "app-updates", "audit"];
 const workspaceViews: readonly ViewMode[] = ["my-workspaces", "analytics", "members"];
 
 const allViews: readonly ViewMode[] = [...platformViews, "my-workspaces"];

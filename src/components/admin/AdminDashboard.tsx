@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useRef, useState } from "react";
 
 import { AnalyticsView } from "@/components/admin/analytics/AnalyticsView";
+import { AppUpdatesView } from "@/components/admin/app-updates/AppUpdatesView";
 import { AdminSidebar, type NavItem } from "@/components/admin/AdminSidebar";
 import { AuditLogsView } from "@/components/admin/AuditLogsView";
 import { DashboardOverview } from "@/components/admin/DashboardOverview";
@@ -120,6 +121,7 @@ const platformNav: NavItem[] = [
   { key: "members", label: "Members", icon: "users" },
   { key: "users", label: "Individual Users", icon: "shield" },
   { key: "subscriptions", label: "Subscriptions & Purchases", icon: "creditCard" },
+  { key: "app-updates", label: "App Updates", icon: "download" },
   { key: "audit", label: "Audit Logs", icon: "history" },
 ];
 
@@ -144,6 +146,10 @@ const viewCopy: Record<ViewMode, { title: string; description: string }> = {
   subscriptions: {
     title: "Subscriptions & Purchases",
     description: "Stripe and RevenueCat subscriptions, transactions, refunds, and the historical RevenueCat sync",
+  },
+  "app-updates": {
+    title: "App Updates",
+    description: "Tell people a new version of the app is available, or require it, without releasing a new build",
   },
   "my-workspaces": { title: "My Workspaces", description: "Workspaces where you hold an owner or admin seat" },
 };
@@ -350,6 +356,10 @@ export function AdminDashboard(props: AdminDashboardProps) {
 
             {/* =========================================== SUBSCRIPTIONS */}
             {/* Platform-admin only: every billing endpoint authorizes on the same role. */}
+            {props.activeView === "app-updates" && props.isPlatformAdmin ? (
+              <AppUpdatesView onNotify={props.onNotify ?? noopNotify} />
+            ) : null}
+
             {props.activeView === "subscriptions" && props.isPlatformAdmin ? (
               <SubscriptionsView onNotify={props.onNotify ?? noopNotify} />
             ) : null}
