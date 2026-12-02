@@ -7,6 +7,7 @@ import { AdminSidebar, type NavItem } from "@/components/admin/AdminSidebar";
 import { AuditLogsView } from "@/components/admin/AuditLogsView";
 import { DashboardOverview } from "@/components/admin/DashboardOverview";
 import { MembersView } from "@/components/admin/MembersView";
+import { SubscriptionsView } from "@/components/admin/subscriptions/SubscriptionsView";
 import { UsersView } from "@/components/admin/UsersView";
 import { WorkspacesView } from "@/components/admin/WorkspacesView";
 import { Icon } from "@/components/ui/Icon";
@@ -118,6 +119,7 @@ const platformNav: NavItem[] = [
   { key: "workspaces", label: "Workspaces", icon: "building" },
   { key: "members", label: "Members", icon: "users" },
   { key: "users", label: "Individual Users", icon: "shield" },
+  { key: "subscriptions", label: "Subscriptions & Purchases", icon: "creditCard" },
   { key: "audit", label: "Audit Logs", icon: "history" },
 ];
 
@@ -138,6 +140,10 @@ const viewCopy: Record<ViewMode, { title: string; description: string }> = {
   users: {
     title: "Individual Users",
     description: "Manage people who have access through their individual HealthAge subscription.",
+  },
+  subscriptions: {
+    title: "Subscriptions & Purchases",
+    description: "Stripe and RevenueCat subscriptions, transactions, refunds, and the historical RevenueCat sync",
   },
   "my-workspaces": { title: "My Workspaces", description: "Workspaces where you hold an owner or admin seat" },
 };
@@ -340,6 +346,12 @@ export function AdminDashboard(props: AdminDashboardProps) {
             {/* Platform-admin only: the read endpoint authorizes on the same role. */}
             {props.activeView === "audit" && props.isPlatformAdmin ? (
               <AuditLogsView onNotify={props.onNotify ?? noopNotify} />
+            ) : null}
+
+            {/* =========================================== SUBSCRIPTIONS */}
+            {/* Platform-admin only: every billing endpoint authorizes on the same role. */}
+            {props.activeView === "subscriptions" && props.isPlatformAdmin ? (
+              <SubscriptionsView onNotify={props.onNotify ?? noopNotify} />
             ) : null}
 
             {/* ================================================ WORKSPACES */}

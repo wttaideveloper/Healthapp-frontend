@@ -41,6 +41,29 @@ export async function parseApiResponse<T>(response: Response): Promise<T> {
   return unwrapPayload<T>(payload);
 }
 
+/**
+ * Fetches a plain-text body (a CSV export) through the same proxy. Failures surface the backend's own message — "this
+ * export is over the row limit" must reach the administrator, not "Request failed".
+ */
+export async function callApiText(path: string, bearer?: string): Promise<string> {
+  const response = await fetch(`/api/proxy/${path}`, {
+    method: "GET",
+    headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+    cache: "no-store",
+  });
+
+  const text = await response.text();
+  if (response.ok) return text;
+
+  let message: string | null = null;
+  try {
+    message = readErrorMessage(JSON.parse(text));
+  } catch {
+    message = null;
+  }
+  throw new Error(message ?? "Request failed");
+}
+
 export async function callApi<T>(path: string, init?: RequestInit, bearer?: string): Promise<T> {
   const response = await fetch(`/api/proxy/${path}`, {
     ...init,
