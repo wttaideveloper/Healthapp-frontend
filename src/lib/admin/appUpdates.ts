@@ -3,6 +3,7 @@ import type {
   AppUpdate,
   AppUpdateFormErrors,
   AppUpdateFormValues,
+  AppUpdateNotificationMode,
   AppUpdatePlatform,
   AppUpdateStatus,
   AppUpdateType,
@@ -62,6 +63,10 @@ export function statusTone(status: AppUpdateStatus): Tone {
 
 export function updateTypeLabel(type: AppUpdateType): string {
   return type === "mandatory" ? "Mandatory" : "Optional";
+}
+
+export function notificationModeLabel(mode: AppUpdateNotificationMode): string {
+  return mode === "announce_to_all" ? "Everyone, including up-to-date users" : "Only people who need the update";
 }
 
 export const canEdit = (update: Pick<AppUpdate, "status">): boolean => update.status === "draft";
@@ -136,7 +141,16 @@ export function storeUrlProblem(platform: AppUpdatePlatform, value: string): str
 /* ------------------------------------------------------------------------------------------------------------- */
 
 export function emptyForm(): AppUpdateFormValues {
-  return { title: "", latestVersion: "", minimumSupportedVersion: "", platforms: [], releaseNotes: "", updateType: "optional", updateUrls: {} };
+  return {
+    title: "",
+    latestVersion: "",
+    minimumSupportedVersion: "",
+    platforms: [],
+    releaseNotes: "",
+    updateType: "optional",
+    notificationMode: "update_only",
+    updateUrls: {},
+  };
 }
 
 export function formFromUpdate(update: AppUpdate): AppUpdateFormValues {
@@ -147,6 +161,7 @@ export function formFromUpdate(update: AppUpdate): AppUpdateFormValues {
     platforms: [...update.platforms],
     releaseNotes: update.releaseNotes ?? "",
     updateType: update.updateType,
+    notificationMode: update.notificationMode ?? "update_only",
     updateUrls: { ...update.updateUrls },
   };
 }
@@ -179,8 +194,8 @@ export function setUpdateType(values: AppUpdateFormValues, updateType: AppUpdate
 
 /**
  * What is wrong with the form, a message per field. Empty means it can be saved as a draft.
- * `forPublish` adds what publishing needs and a draft may still lack: a link for every platform that needs one, and a
- * minimum version for a mandatory update.
+ * `forPublish` adds what publishing needs and a draft may still lack: a link for every platform that needs one, a
+ * minimum version for a mandatory update, and release notes for an announcement to everyone.
  */
 export function validateForm(values: AppUpdateFormValues, options: { forPublish?: boolean } = {}): AppUpdateFormErrors {
   const errors: AppUpdateFormErrors = {};
@@ -198,6 +213,8 @@ export function validateForm(values: AppUpdateFormValues, options: { forPublish?
 
   if (values.releaseNotes.length > MAX_RELEASE_NOTES_LENGTH) {
     errors.releaseNotes = `The release notes are too long (at most ${MAX_RELEASE_NOTES_LENGTH} characters).`;
+  } else if (publish && values.notificationMode === "announce_to_all" && values.releaseNotes.trim() === "") {
+    errors.releaseNotes = "Enter the release notes: they are what people who already have this version are shown.";
   }
 
   const minimum = values.minimumSupportedVersion.trim();
@@ -241,6 +258,7 @@ export function toRequestBody(values: AppUpdateFormValues) {
     platforms,
     releaseNotes: notes === "" ? null : notes,
     updateType: values.updateType,
+    notificationMode: values.notificationMode,
     updateUrls,
   };
 }
@@ -286,13 +304,18 @@ export function versionSummary(update: Pick<AppUpdate, "latestVersion" | "minimu
 /* ------------------------------------------------------------------------------------------------------------- */
 
 export type PopupPreview = {
-  /** "required" is the full-screen Update required; "available" is the card that can be postponed. */
-  kind: "required" | "available";
+  /**
+   * "required" is the full-screen Update required; "available" is the card that can be postponed; "whats-new" is the card
+   * for people who already have the latest version (an announcement to everyone only).
+   */
+  kind: "required" | "available" | "whats-new";
+  /** The small line above the title on an announcement to everyone, otherwise null. */
+  label: string | null;
   title: string;
-  message: string;
-  latestVersionLine: string;
+  message: string | null;
+  latestVersionLine: string | null;
   releaseNotes: string | null;
-  /** Where "Update Now" leads on this platform, or an explanation when there is no link. */
+  /** Where the update button leads on this platform, or an explanation when there is none. */
   destination: string;
   primaryButton: string;
   /** null for a required update: it cannot be dismissed. */
@@ -308,24 +331,46 @@ const COPY = {
   requiredMessage:
     "This version of Health Age is no longer supported. Please update to continue. Your saved reports are kept and will be here after you update.",
   updateNow: "Update Now",
+  downloadUpdate: "Download Update",
   later: "Later",
   checkAgain: "Check again",
+  whatsNew: "What's new",
+  gotIt: "Got it",
 };
 
 /**
  * What a person on `platform` sees. The apps decide required-or-not from their own version: below the minimum supported version a
  * MANDATORY update is the full-screen "Update required" with no way to dismiss it; for everyone else (an optional update, or
- * a mandatory one whose minimum they already meet) it is the card with "Later".
+ * a mandatory one whose minimum they already meet) it is the card with "Later". An announcement to everyone also reaches
+ * people who already have the latest version (`onLatest`), as a "What's new" card with nothing to download.
  */
 export function buildPopupPreview(
   values: AppUpdateFormValues,
   platform: AppUpdatePlatform | null,
-  options: { belowMinimum?: boolean } = {}
+  options: { belowMinimum?: boolean; onLatest?: boolean } = {}
 ): PopupPreview {
-  const required = values.updateType === "mandatory" && options.belowMinimum !== false;
-  const title = values.title.trim() || (required ? COPY.requiredTitle : COPY.availableTitle);
-  const latest = values.latestVersion.trim() || "—";
+  const forEveryone = values.notificationMode === "announce_to_all";
   const notes = values.releaseNotes.trim();
+  const ownTitle = values.title.trim();
+
+  if (forEveryone && options.onLatest) {
+    return {
+      kind: "whats-new",
+      label: ownTitle ? COPY.whatsNew : null,
+      title: ownTitle || COPY.whatsNew,
+      message: null,
+      latestVersionLine: null,
+      releaseNotes: notes === "" ? null : notes,
+      destination: "Nothing to download. “Got it” closes it, and it is not shown again on that device.",
+      primaryButton: COPY.gotIt,
+      dismissButton: null,
+      secondaryButton: null,
+    };
+  }
+
+  const required = values.updateType === "mandatory" && options.belowMinimum !== false;
+  const title = ownTitle || (required ? COPY.requiredTitle : COPY.availableTitle);
+  const latest = values.latestVersion.trim() || "—";
   const link = platform ? (values.updateUrls[platform] ?? "").trim() : "";
 
   let destination: string;
@@ -335,12 +380,14 @@ export function buildPopupPreview(
 
   return {
     kind: required ? "required" : "available",
+    label: forEveryone && !required && ownTitle ? COPY.availableTitle : null,
     title,
     message: required ? COPY.requiredMessage : COPY.availableMessage,
     latestVersionLine: `Latest version: ${latest}`,
     releaseNotes: notes === "" ? null : notes,
     destination,
-    primaryButton: COPY.updateNow,
+    // The full-screen "Update required" is the same in both modes.
+    primaryButton: forEveryone && !required ? COPY.downloadUpdate : COPY.updateNow,
     dismissButton: required ? null : COPY.later,
     secondaryButton: required ? COPY.checkAgain : null,
   };
@@ -366,7 +413,10 @@ export function buildConfirmation(kind: "publish" | "withdraw", update: AppUpdat
     const mandatory = update.updateType === "mandatory";
     return {
       title: "Publish this update?",
-      description: `${what} will be shown to people using ${audience} the next time their app checks for updates.`,
+      description:
+        update.notificationMode === "announce_to_all"
+          ? `${what} will be shown to EVERYONE using ${audience}, including people who already have version ${update.latestVersion}, the next time their app checks for updates.`
+          : `${what} will be shown to people using ${audience} the next time their app checks for updates.`,
       warning: mandatory
         ? `This is a MANDATORY update. Anyone on a version below ${update.minimumSupportedVersion} cannot use the app until they update. Check that version ${update.latestVersion} is already available in the store or on the download page.`
         : `Check that version ${update.latestVersion} is already available to install, so people are not sent to an update that does not exist yet.`,

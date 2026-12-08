@@ -99,6 +99,9 @@ export function AppUpdatesTable({ items, handlers }: { items: AppUpdate[]; handl
                 <td className="max-w-[14rem]">{platformsSummary(update.platforms)}</td>
                 <td>
                   <Badge tone={update.updateType === "mandatory" ? "warning" : "neutral"}>{updateTypeLabel(update.updateType)}</Badge>
+                  {update.notificationMode === "announce_to_all" ? (
+                    <span className="mt-1 block whitespace-nowrap text-xs text-[color:var(--text-subtle)]">Shown to everyone</span>
+                  ) : null}
                 </td>
                 <td>
                   <Badge tone={statusTone(update.status)}>{statusLabel(update.status)}</Badge>
@@ -144,6 +147,7 @@ export function AppUpdatesTable({ items, handlers }: { items: AppUpdate[]; handl
             </div>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[color:var(--text-muted)]">
               <Badge tone={update.updateType === "mandatory" ? "warning" : "neutral"}>{updateTypeLabel(update.updateType)}</Badge>
+              {update.notificationMode === "announce_to_all" ? <span>Shown to everyone</span> : null}
               <span>Created {formatDate(update.createdAt)}</span>
               <span>{update.publishedAt ? `Published ${formatDate(update.publishedAt)}` : "Not published"}</span>
               <span>

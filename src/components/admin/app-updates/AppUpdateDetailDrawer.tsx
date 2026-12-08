@@ -15,6 +15,7 @@ import {
   canWithdraw,
   formFromUpdate,
   historyLabel,
+  notificationModeLabel,
   platformLabel,
   platformsSummary,
   statusLabel,
@@ -108,6 +109,7 @@ export function AppUpdateDetailDrawer({ update, onClose, onEdit, onPublish, onWi
               {update.updateType === "mandatory" ? (update.minimumSupportedVersion ?? "Not set yet") : "None (optional update)"}
             </DetailRow>
             <DetailRow label="Platforms">{platformsSummary(update.platforms)}</DetailRow>
+            <DetailRow label="Shown to">{notificationModeLabel(update.notificationMode ?? "update_only")}</DetailRow>
             <DetailRow label="Release notes">
               {update.releaseNotes ? <span className="whitespace-pre-line">{update.releaseNotes}</span> : <span className="text-[color:var(--text-subtle)]">None</span>}
             </DetailRow>

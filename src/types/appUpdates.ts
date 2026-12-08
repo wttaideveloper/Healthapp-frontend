@@ -6,6 +6,8 @@
 export type AppUpdatePlatform = "android" | "ios" | "windows-store" | "windows-direct" | "macos" | "web";
 export type AppUpdateStatus = "draft" | "published" | "withdrawn";
 export type AppUpdateType = "optional" | "mandatory";
+/** Who the apps show the popup to: only people below the latest version, or everyone on the targeted platforms. */
+export type AppUpdateNotificationMode = "update_only" | "announce_to_all";
 
 export type AppUpdatePerson = { id: string | null; email: string | null };
 
@@ -17,6 +19,7 @@ export type AppUpdate = {
   platforms: AppUpdatePlatform[];
   releaseNotes: string | null;
   updateType: AppUpdateType;
+  notificationMode: AppUpdateNotificationMode;
   updateUrls: Partial<Record<AppUpdatePlatform, string>>;
   status: AppUpdateStatus;
   createdBy: AppUpdatePerson;
@@ -51,6 +54,7 @@ export type AppUpdateFormValues = {
   platforms: AppUpdatePlatform[];
   releaseNotes: string;
   updateType: AppUpdateType;
+  notificationMode: AppUpdateNotificationMode;
   updateUrls: Partial<Record<AppUpdatePlatform, string>>;
 };
 

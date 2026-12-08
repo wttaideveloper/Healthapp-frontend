@@ -38,6 +38,7 @@ const form = (overrides: Partial<AppUpdateFormValues> = {}): AppUpdateFormValues
   platforms: ["android"],
   releaseNotes: "Bug fixes.",
   updateType: "optional",
+  notificationMode: "update_only",
   updateUrls: { android: PLAY },
   ...overrides,
 });
@@ -50,6 +51,7 @@ const update = (overrides: Partial<AppUpdate> = {}): AppUpdate => ({
   platforms: ["android"],
   releaseNotes: "Bug fixes.",
   updateType: "optional",
+  notificationMode: "update_only",
   updateUrls: { android: PLAY },
   status: "draft",
   createdBy: { id: null, email: "author@example.com" },
@@ -227,6 +229,7 @@ describe("working with the form", () => {
       platforms: ["android", "web"],
       releaseNotes: null,
       updateType: "optional",
+      notificationMode: "update_only",
       updateUrls: { android: PLAY },
     });
   });
@@ -294,7 +297,7 @@ describe("the popup preview", () => {
     assert.equal(preview.dismissButton, null);
     assert.equal(preview.primaryButton, "Update Now");
     assert.equal(preview.secondaryButton, "Check again");
-    assert.match(preview.message, /no longer supported/);
+    assert.match(preview.message!, /no longer supported/);
   });
 
   it("shows a mandatory update to someone who already meets the minimum as the ordinary card", () => {
@@ -313,6 +316,55 @@ describe("the popup preview", () => {
     assert.equal(buildPopupPreview(values, "web").destination, "Reloads the web app.");
     assert.match(buildPopupPreview(form({ updateUrls: {} }), "android").destination, /No link yet/);
     assert.match(buildPopupPreview(values, null).destination, /Choose a platform/);
+  });
+});
+
+describe("notification mode", () => {
+  const everyone = (overrides: Partial<AppUpdateFormValues> = {}) => form({ notificationMode: "announce_to_all", ...overrides });
+
+  it("starts as only the people who need the update, and is sent and kept", () => {
+    assert.equal(emptyForm().notificationMode, "update_only");
+    assert.equal(toRequestBody(everyone()).notificationMode, "announce_to_all");
+    assert.equal(formFromUpdate(update({ notificationMode: "announce_to_all" })).notificationMode, "announce_to_all");
+    assert.equal(duplicateAsDraft(update({ notificationMode: "announce_to_all" })).notificationMode, "announce_to_all");
+    assert.equal(isFormDirty(everyone(), form()), true);
+  });
+
+  it("reads a record from a backend that does not send it as update_only", () => {
+    assert.equal(formFromUpdate({ ...update(), notificationMode: undefined as never }).notificationMode, "update_only");
+  });
+
+  it("needs release notes to publish to everyone, not to keep a draft", () => {
+    assert.deepEqual(validateForm(everyone({ releaseNotes: "  " })), {});
+    assert.match(validateForm(everyone({ releaseNotes: "  " }), { forPublish: true }).releaseNotes, /release notes/);
+    assert.deepEqual(validateForm(form({ releaseNotes: "" }), { forPublish: true }), {});
+  });
+
+  it("previews Download Update for an older version and Got it, with nothing to download, for an up-to-date one", () => {
+    const older = buildPopupPreview(everyone(), "android");
+    assert.equal(older.label, "A new version is available");
+    assert.equal(older.primaryButton, "Download Update");
+    assert.equal(older.dismissButton, "Later");
+
+    const current = buildPopupPreview(everyone(), "android", { onLatest: true });
+    assert.equal(current.kind, "whats-new");
+    assert.equal(current.label, "What's new");
+    assert.equal(current.releaseNotes, "Bug fixes.");
+    assert.equal(current.primaryButton, "Got it");
+    assert.deepEqual([current.dismissButton, current.secondaryButton, current.latestVersionLine, current.message], [null, null, null, null]);
+    assert.doesNotMatch(current.destination, /https:/);
+  });
+
+  it("leaves the previews of update_only and of the required screen as they were", () => {
+    const plain = buildPopupPreview(form(), "android", { onLatest: true });
+    assert.deepEqual([plain.kind, plain.label, plain.primaryButton], ["available", null, "Update Now"]);
+    const required = buildPopupPreview(everyone({ updateType: "mandatory", minimumSupportedVersion: "1.0.0" }), "android");
+    assert.deepEqual([required.kind, required.label, required.primaryButton, required.dismissButton], ["required", null, "Update Now", null]);
+  });
+
+  it("says before publishing that people who are up to date will see it too", () => {
+    assert.match(buildConfirmation("publish", update({ notificationMode: "announce_to_all" })).description, /EVERYONE.*already have version 1\.0\.2/);
+    assert.doesNotMatch(buildConfirmation("publish", update()).description, /EVERYONE/);
   });
 });
 

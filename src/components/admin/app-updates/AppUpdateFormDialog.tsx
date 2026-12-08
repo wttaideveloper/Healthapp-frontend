@@ -57,6 +57,15 @@ const fieldId = (key: string): string => {
   return (ids as Record<string, string | ((platform: AppUpdatePlatform) => string)>)[key] as string;
 };
 
+const notificationChoices = [
+  { value: "update_only", label: "Only people who need the update", help: "People below the latest version." },
+  {
+    value: "announce_to_all",
+    label: "Everyone (announce to all)",
+    help: "Also people who already have the latest version: they see the release notes and “Got it”. A dismissed popup stays dismissed.",
+  },
+] as const;
+
 const fieldOrder = ["title", "latestVersion", "minimumSupportedVersion", "platforms", "updateUrls", "releaseNotes"];
 
 export function AppUpdateFormDialog({ mode, baseline, options, isBusy, serverErrors, generalError, onSave, onClose }: Props) {
@@ -105,6 +114,7 @@ export function AppUpdateFormDialog({ mode, baseline, options, isBusy, serverErr
   }
 
   const mandatory = values.updateType === "mandatory";
+  const forEveryone = values.notificationMode === "announce_to_all";
   const notesLength = values.releaseNotes.length;
 
   return (
@@ -188,6 +198,38 @@ export function AppUpdateFormDialog({ mode, baseline, options, isBusy, serverErr
                 </label>
               ))}
             </div>
+          </fieldset>
+
+          <fieldset>
+            <legend className="ha-label">Who sees the popup</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {notificationChoices.map((choice) => (
+                <label
+                  key={choice.value}
+                  className={`flex cursor-pointer gap-2.5 rounded-lg border px-3 py-2.5 text-[0.8125rem] ${
+                    values.notificationMode === choice.value ? "border-[color:var(--accent)] bg-[color:var(--accent-soft)]" : "border-[color:var(--border)]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="app-update-notification-mode"
+                    value={choice.value}
+                    checked={values.notificationMode === choice.value}
+                    onChange={() => change({ ...values, notificationMode: choice.value }, ["releaseNotes"])}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="block font-medium text-[color:var(--foreground)]">{choice.label}</span>
+                    <span className="block text-xs text-[color:var(--text-muted)]">{choice.help}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {forEveryone ? (
+              <p className="ha-hint">
+                App builds released before this option existed ignore it: they still show the popup only to people below the latest version.
+              </p>
+            ) : null}
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -321,7 +363,7 @@ export function AppUpdateFormDialog({ mode, baseline, options, isBusy, serverErr
               aria-describedby={describedBy("app-update-notes-hint", errors.releaseNotes && "app-update-notes-error")}
             />
             <p id="app-update-notes-hint" className="ha-hint">
-              Plain text. {notesLength} of {MAX_RELEASE_NOTES_LENGTH} characters.
+              {forEveryone ? "Needed to publish: people who already have this version are shown these. " : ""}Plain text. {notesLength} of {MAX_RELEASE_NOTES_LENGTH} characters.
             </p>
             {errors.releaseNotes ? (
               <p id="app-update-notes-error" role="alert" className="ha-error-text">

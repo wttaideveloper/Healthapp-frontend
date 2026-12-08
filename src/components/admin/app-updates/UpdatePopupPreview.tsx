@@ -12,14 +12,16 @@ import type { AppUpdateFormValues, AppUpdatePlatform } from "@/types/appUpdates"
 
 /**
  * What the update popup looks like in the app, drawn from a preview model. Presentational only: the buttons are not live.
- * "required" is the full-screen Update required (no way to dismiss it); "available" is the card with Later.
+ * "required" is the full-screen Update required (no way to dismiss it); "available" is the card with Later; "whats-new" is
+ * the card for people who already have the latest version.
  */
 export function UpdatePopupPreview({ preview }: { preview: PopupPreview }) {
   const required = preview.kind === "required";
+  const whatsNew = preview.kind === "whats-new";
 
   return (
     <div
-      aria-label={required ? "Preview: update required screen" : "Preview: update available card"}
+      aria-label={required ? "Preview: update required screen" : whatsNew ? "Preview: what's new card" : "Preview: update available card"}
       role="group"
       className={`rounded-xl p-3 ${required ? "bg-[#0c1627]" : "bg-[color:var(--muted)]"}`}
     >
@@ -28,20 +30,29 @@ export function UpdatePopupPreview({ preview }: { preview: PopupPreview }) {
           required ? "border-[1.5px] border-[#f0b44c]" : "border border-[#e6ecf2]"
         }`}
       >
+        {preview.label ? (
+          <p className="mb-1 text-xs font-bold text-[#0b7daa]" data-preview="label">
+            {preview.label}
+          </p>
+        ) : null}
         <p className="text-[0.9375rem] font-bold text-[#182a4e]" data-preview="title">
           {preview.title}
         </p>
-        <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-[#556579]" data-preview="message">
-          {preview.message}
-        </p>
+        {preview.message ? (
+          <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-[#556579]" data-preview="message">
+            {preview.message}
+          </p>
+        ) : null}
 
-        <p className="mt-3 rounded-lg border border-[#e6ecf2] bg-[#f9fbfe] px-3 py-1.5 text-xs font-bold text-[#1f3860]" data-preview="version">
-          {preview.latestVersionLine}
-        </p>
+        {preview.latestVersionLine ? (
+          <p className="mt-3 rounded-lg border border-[#e6ecf2] bg-[#f9fbfe] px-3 py-1.5 text-xs font-bold text-[#1f3860]" data-preview="version">
+            {preview.latestVersionLine}
+          </p>
+        ) : null}
 
         {preview.releaseNotes ? (
           <div className="mt-3">
-            <p className="text-xs font-bold text-[#1f3860]">What&apos;s new</p>
+            {whatsNew ? null : <p className="text-xs font-bold text-[#1f3860]">What&apos;s new</p>}
             <p className="mt-1 max-h-24 overflow-y-auto whitespace-pre-line text-xs leading-relaxed text-[#566478]" data-preview="notes">
               {preview.releaseNotes}
             </p>
@@ -87,18 +98,32 @@ type PanelProps = {
 };
 
 /**
- * The preview with its two choices: which platform's link "Update Now" leads to, and (for a mandatory update) whether the person
- * is below the minimum version (the full-screen screen) or already meets it (the card that can be postponed).
+ * The preview with its two choices: which platform's link the update button leads to, and, when it makes a difference, which
+ * version the person has: below the minimum (a mandatory update's full screen), older but supported (the card that can be
+ * postponed) or already up to date (an announcement to everyone's "What's new").
  */
 export function PopupPreviewPanel({ values, initialPlatform = null }: PanelProps) {
   const [chosenPlatform, setChosenPlatform] = useState<AppUpdatePlatform | null>(initialPlatform);
-  const [belowMinimum, setBelowMinimum] = useState(true);
+  const [installed, setInstalled] = useState<"below-minimum" | "older" | "latest">("below-minimum");
 
   // A platform that was deselected after being previewed is replaced by the first one still selected.
   const platform =
     chosenPlatform && values.platforms.includes(chosenPlatform) ? chosenPlatform : (values.platforms[0] ?? null);
   const mandatory = values.updateType === "mandatory";
-  const preview = buildPopupPreview(values, platform, { belowMinimum });
+  const forEveryone = values.notificationMode === "announce_to_all";
+  const onLatest = forEveryone && installed === "latest";
+  const preview = buildPopupPreview(values, platform, { belowMinimum: installed === "below-minimum", onLatest });
+  const audiences = [
+    ...(mandatory
+      ? [
+          { label: "Below the minimum", checked: installed === "below-minimum", value: "below-minimum" as const },
+          { label: "At or above the minimum", checked: installed === "older" || (installed === "latest" && !forEveryone), value: "older" as const },
+        ]
+      : forEveryone
+        ? [{ label: "Older version", checked: !onLatest, value: "older" as const }]
+        : []),
+    ...(forEveryone ? [{ label: "Already up to date", checked: onLatest, value: "latest" as const }] : []),
+  ];
 
   return (
     <section aria-label="Popup preview" className="space-y-3">
@@ -123,18 +148,16 @@ export function PopupPreviewPanel({ values, initialPlatform = null }: PanelProps
           </select>
         </div>
 
-        {mandatory ? (
+        {audiences.length > 0 ? (
           <fieldset className="min-w-0">
             <legend className="ha-label">Installed version</legend>
-            <div className="flex gap-3 text-xs text-[color:var(--foreground)]">
-              <label className="flex items-center gap-1.5">
-                <input type="radio" name="preview-version" checked={belowMinimum} onChange={() => setBelowMinimum(true)} />
-                Below the minimum
-              </label>
-              <label className="flex items-center gap-1.5">
-                <input type="radio" name="preview-version" checked={!belowMinimum} onChange={() => setBelowMinimum(false)} />
-                At or above the minimum
-              </label>
+            <div className="flex flex-wrap gap-3 text-xs text-[color:var(--foreground)]">
+              {audiences.map((audience) => (
+                <label key={audience.value} className="flex items-center gap-1.5">
+                  <input type="radio" name="preview-version" checked={audience.checked} onChange={() => setInstalled(audience.value)} />
+                  {audience.label}
+                </label>
+              ))}
             </div>
           </fieldset>
         ) : null}

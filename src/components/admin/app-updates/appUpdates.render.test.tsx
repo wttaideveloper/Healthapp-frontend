@@ -25,6 +25,7 @@ const update = (overrides: Partial<AppUpdate> = {}): AppUpdate => ({
   platforms: ["android"],
   releaseNotes: "Performance improvements and bug fixes.",
   updateType: "optional",
+  notificationMode: "update_only",
   updateUrls: { android: PLAY },
   status: "draft",
   createdBy: { id: null, email: "author@example.com" },
@@ -332,6 +333,59 @@ describe("the detail drawer", () => {
 
   it("renders nothing while no update is chosen", () => {
     assert.equal(drawer(null).includes("Published update"), false);
+  });
+});
+
+describe("announce to all", () => {
+  const everyone: AppUpdateFormValues = {
+    ...emptyForm(),
+    notificationMode: "announce_to_all",
+    title: "HealthAge 1.0.2",
+    latestVersion: "1.0.2",
+    platforms: ["android"],
+    releaseNotes: "Faster reports.",
+    updateUrls: { android: PLAY },
+  };
+  const dialog = (baseline: AppUpdateFormValues) =>
+    html(
+      <AppUpdateFormDialog mode="create" baseline={baseline} options={null} isBusy={false} serverErrors={{}} generalError={null} onSave={async () => true} onClose={noop} />
+    );
+
+  it("offers both choices, and warns about older app builds when everyone is chosen", () => {
+    const off = dialog(emptyForm());
+    assert.match(off, /Who sees the popup/);
+    assert.match(off, /value="update_only"[^>]*checked=""|checked=""[^>]*value="update_only"/);
+    assert.doesNotMatch(off, /released before this option existed/);
+
+    const on = dialog(everyone);
+    assert.match(on, /value="announce_to_all"[^>]*checked=""|checked=""[^>]*value="announce_to_all"/);
+    assert.match(on, /released before this option existed ignore it/);
+    assert.match(on, /Needed to publish/);
+  });
+
+  it("lets the admin preview the up-to-date person too", () => {
+    const panel = html(<PopupPreviewPanel values={everyone} />);
+    assert.match(panel, /Older version/);
+    assert.match(panel, /Already up to date/);
+    assert.match(panel, />Download Update</);
+    assert.doesNotMatch(html(<PopupPreviewPanel values={{ ...everyone, notificationMode: "update_only" }} />), /Already up to date|Download Update/);
+  });
+
+  it("draws the what's new card with Got it and no update button", () => {
+    const out = html(<UpdatePopupPreview preview={buildPopupPreview(everyone, "android", { onLatest: true })} />);
+    assert.match(out, /Preview: what&#x27;s new card/);
+    assert.match(out, />Got it</);
+    assert.match(out, /Faster reports\./);
+    assert.doesNotMatch(out, />Download Update<|>Update Now<|>Later</);
+  });
+
+  it("is marked in the list and in the details", () => {
+    const item = update({ notificationMode: "announce_to_all" });
+    assert.match(html(<AppUpdatesTable items={[item]} handlers={handlers} />), /Shown to everyone/);
+    assert.doesNotMatch(html(<AppUpdatesTable items={[update()]} handlers={handlers} />), /Shown to everyone/);
+    const details = html(<AppUpdateDetailDrawer update={item} onClose={noop} onEdit={noop} onPublish={noop} onWithdraw={noop} onDuplicate={noop} />);
+    assert.match(details, /Shown to/);
+    assert.match(details, /Everyone, including up-to-date users/);
   });
 });
 
